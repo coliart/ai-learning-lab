@@ -1,0 +1,14 @@
+# 统一换行：仓库里存 LF，检出时按平台转换。
+# 目的：Mac（uv/默认）与 Windows（可能被改成 CRLF）之间不产生整文件 diff。
+* text=auto eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.txt text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.ipynb text eol=lf

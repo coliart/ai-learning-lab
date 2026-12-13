@@ -1,12 +1,12 @@
 [project]
 name = "ai-learning-lab"
 version = "0.1.0"
-description = "Add your description here"
+description = "AI-Study 工程验证仓库：每个结论都要能被运行或推导验证"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
-    "torch>=2.12.1",
-    "torchvision>=0.27.1",
+    "numpy>=2.4.6",
+    "torch>=2.4",
 ]
 
 [dependency-groups]

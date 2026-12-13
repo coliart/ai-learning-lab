@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 @dataclass
 class TrainingConfig:
-    batch_size: int = 32
-    learning_rate: float = 1e-3
-    epochs: int = 5
+    batch_size: int = 2
+    learning_rate: float = 0.1
+    epochs: int = 50
+
