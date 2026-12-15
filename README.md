@@ -16,6 +16,7 @@ AI-Study 的**代码与实验仓库**。学习文档在上一级目录的 `AI-St
 
 ```bash
 uv sync
+uv run python verify/t0_device.py    # 先确认在哪个设备上跑
 uv run python verify/t1_shapes.py
 uv run python verify/t2_autograd.py
 uv run python verify/t3_causal_mask.py
@@ -24,7 +25,21 @@ uv run python verify/t5_residual_grad.py
 uv run python verify/t6_cross_entropy.py
 ```
 
-`demo01-basic-classifier/src/train.py` 是你在 Mac 上跑通的降级版 Demo01 的参考重建
-（`Tensor(...)` 写法的错误已按你的实际修复方式改成 `torch.tensor(...)`，并在 CrossEntropyLoss
-前把 label 变成 1 维），首次运行请对照你本地的版本，不一致的地方以你的版本为准并记录差异。
+## 设备说明（重要）
+
+`mps.is_available() == True` **不等于**默认就在用 GPU。
+例如 Mac 上实测：`torch 2.12.1 / mps.is_available=True / get_default_device()=cpu`，
+即 `torch.zeros(1).device` 仍是 `cpu`。
+
+因此：
+
+1. 每个数值结论都要注明运行设备，先跑 `verify/t0_device.py`。
+2. 要真正用上 GPU，必须显式 `.to("mps")`（或 `torch.set_default_device("mps")`）。
+3. MPS 与 CUDA 不同，有未实现的算子与精度差异；GPU 化以实测为准，不以配置推断。
+
+## Demo01 降级版
+
+`demo01-basic-classifier/src/train.py` 是降级版 Demo01 的可运行版本
+（手写 `zero_grad → backward → step` 循环，打印 shape 与梯度）。
+它在 **Windows/CPU** 上实测输出 `final accuracy = 1.00`；Mac 上是否运行过尚未确认。
 
