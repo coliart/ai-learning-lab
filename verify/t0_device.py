@@ -5,8 +5,14 @@
 """
 
 import platform
+import sys
+from pathlib import Path
 
 import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from devices import has_mps, numerics, train_device  # noqa: E402
 
 
 def report() -> None:
@@ -29,6 +35,10 @@ def report() -> None:
     # 关键证据：不写 device 时会落在哪
     x = torch.zeros(1)
     print(f"torch.zeros(1).device = {x.device}")
+
+    print(f"numerics()     = {numerics()}  (数值验证：固定 CPU + float64)")
+    print(f"train_device() = {train_device()}  (训练：有 MPS 用 MPS)")
+    print(f"has_mps()      = {has_mps()}")
 
     # 能不能真的算，而不只是"可用"
     if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
