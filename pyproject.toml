@@ -9,6 +9,7 @@ dependencies = [
     "huggingface-hub<1",
     "numpy>=2.4.6",
     "torch>=2.4",
+    "transformers>=4.40,<5",
 ]
 
 [dependency-groups]
