@@ -1,6 +1,6 @@
 """D4：手写训练循环 forward -> loss -> backward -> step。
 
-先用 1 个 batch 验证四个环节真的发生了，再谈多 step / 多 epoch。
+本文件只提供"能跑的功能"，不打印 PASS/FAIL —— 验收在 verify/d4_agnews_train.py。
 
 关于 label 形状（D4 的"故意失败"，实测报错原文）：
     把 label 传成 one-hot（shape [B, 4]、dtype int64）时：
@@ -27,11 +27,9 @@ from torch.utils.data import DataLoader
 from transformers import AutoTokenizer, DataCollatorWithPadding
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "verify"))
 
 from agnews_dataset import AGNewsDataset  # noqa: E402
 from agnews_model import AGNewsClassifier  # noqa: E402
-from devices import train_device  # noqa: E402
 
 MODEL = "distilbert-base-uncased"
 BATCH_SIZE = 8
@@ -39,6 +37,7 @@ LR = 2e-5
 
 
 def build_batch(device: torch.device) -> dict[str, torch.Tensor]:
+    """取第一段 200 条、按 seed 打乱、取第 1 个 batch 并搬到 device。"""
     raw = load_dataset("ag_news", split="train").shuffle(seed=20).select(range(200))
     tok = AutoTokenizer.from_pretrained(MODEL)
     ds = AGNewsDataset(raw["text"], raw["label"], tok, max_length=64)
@@ -47,62 +46,30 @@ def build_batch(device: torch.device) -> dict[str, torch.Tensor]:
     return {k: v.to(device) for k, v in batch.items()}
 
 
-def main() -> None:
-    device = train_device()
-    print(f"device = {device}")
-
+def build_model(device: torch.device) -> AGNewsClassifier:
     torch.manual_seed(0)
     model = AGNewsClassifier(MODEL, num_labels=4).to(device)
     model.train()  # 训练模式：dropout 打开
+    return model
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=LR)
 
-    batch = build_batch(device)
-    input_ids = batch["input_ids"]
-    attention_mask = batch["attention_mask"]
-    labels = batch["labels"]
+def build_optimizer(model: AGNewsClassifier) -> torch.optim.Optimizer:
+    # 必须在 model 建好之后：优化器持有的是当时的参数列表。
+    return torch.optim.AdamW(model.parameters(), lr=LR)
 
-    print("\n--- 输入 ---")
-    print(
-        f"input_ids      {tuple(input_ids.shape)} {input_ids.dtype} {input_ids.device}"
+
+def train_step(
+    model: AGNewsClassifier,
+    optimizer: torch.optim.Optimizer,
+    batch: dict[str, torch.Tensor],
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """走完 zero_grad -> forward -> loss -> backward -> step，返回 (logits, loss)。"""
+    optimizer.zero_grad()  # PyTorch 的 .grad 是累加的，不清零就会跨 step 叠加
+    logits = model(
+        input_ids=batch["input_ids"],
+        attention_mask=batch["attention_mask"],
     )
-    print(
-        f"attention_mask {tuple(attention_mask.shape)} {attention_mask.dtype} {attention_mask.device}"
-    )
-    print(f"labels         {tuple(labels.shape)} {labels.dtype} {labels.device}")
-
-    # 记录 step 前的权重，用来证明参数真的被改了
-    before = model.classifier.weight.detach().clone()
-
-    # --- 四个环节 ---
-    optimizer.zero_grad()
-    logits = model(input_ids=input_ids, attention_mask=attention_mask)
-    loss = F.cross_entropy(logits, labels)
+    loss = F.cross_entropy(logits, batch["labels"])
     loss.backward()
     optimizer.step()
-
-    after = model.classifier.weight.detach()
-    delta = (after - before).abs().max().item()
-    n_grad = (model.classifier.weight.grad != 0).sum().item()
-    n_total = model.classifier.weight.numel()
-
-    print("\n--- 训练一步 ---")
-    print(f"logits         {tuple(logits.shape)}  (期望 [B, 4])")
-    print(f"loss           {loss.item():.6f}  dim={loss.dim()}  (期望 0 维)")
-    print(f"classifier.weight.grad 非零  {n_grad}/{n_total}")
-    print(f"classifier.weight 前后最大差 {delta:.3e}  (>0 说明 step 真的改了参数)")
-
-    # --- 参数真的更新了？---
-    ok1 = logits.shape == (BATCH_SIZE, 4)
-    ok2 = loss.dim() == 0
-    ok3 = n_grad > 0
-    ok4 = delta > 0
-    print(f"[{'PASS' if ok1 else 'FAIL'}] logits.shape == [{BATCH_SIZE}, 4]")
-    print(f"[{'PASS' if ok2 else 'FAIL'}] loss 是 0 维")
-    print(f"[{'PASS' if ok3 else 'FAIL'}] 梯度非空")
-    print(f"[{'PASS' if ok4 else 'FAIL'}] 参数被 step 更新")
-    print(f"\nD4 {'PASS' if all([ok1, ok2, ok3, ok4]) else 'FAIL'}")
-
-
-if __name__ == "__main__":
-    main()
+    return logits, loss
