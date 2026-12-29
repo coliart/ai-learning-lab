@@ -71,3 +71,30 @@ D3 的"故意失败"：把 label 传成 one-hot（shape [B, 4]），观察并记
 
 > 注：表里的 `64` 是 `max_length` 上限，不是每个 batch 的实际长度。
 > `L` 是当前 batch 内最长样本的 token 数（`<= 64`），实测全量 15000 个 batch 的 `L` 取值有 33 种（32~64），不恒为 64。
+
+## D6 `src/agnews_train.py`（扩展）+ `verify/d6_train_loop.py`
+
+D5 只验证了"一个 batch 能走完四步"。D6 做**多 epoch 训练 + 准确率评估**，
+目标是看到 loss 真的下降、准确率真的上升 —— 这才叫"训练成功"，不是"没报错"。
+
+```python
+"""多 epoch 训练循环。
+
+需要回答：
+- 为什么必须先 model.train() 再训练、先 model.eval() 再评估？
+- 评估时为什么要 torch.no_grad()？不加会怎样？
+- 准确率为什么要在没参与训练的数据上算？在训练集上算会得到什么数？
+"""
+
+
+def evaluate(model, dataloader, device) -> tuple[float, float]:
+    """返回 (平均 loss, 准确率)。"""
+    raise NotImplementedError
+
+
+def train_epochs(model, optimizer, train_loader, val_loader, device, epochs: int):
+    raise NotImplementedError
+```
+
+切分：已 `shuffle(seed=20)`，按顺序取前 160 条作训练、后 40 条作验证。
+`AGNewsDataset` 不需要改 —— 切分在外面做，实例化时传不同切片即可。
