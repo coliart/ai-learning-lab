@@ -68,3 +68,6 @@ D3 的"故意失败"：把 label 传成 one-hot（shape [B, 4]），观察并记
 | `linear.weight.grad` | `[4, H]` | | |
 | `logits` | `[B, 4]` | | |
 | `loss` | `[]`（0 维） | | |
+
+> 注：表里的 `64` 是 `max_length` 上限，不是每个 batch 的实际长度。
+> `L` 是当前 batch 内最长样本的 token 数（`<= 64`），实测全量 15000 个 batch 的 `L` 取值有 33 种（32~64），不恒为 64。
